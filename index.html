@@ -1,0 +1,475 @@
+<title>Binomial Tree Pricer</title>
+<style>
+  :root {
+    --ground: #f4f6fb;
+    --surface: #ffffff;
+    --surface-2: #eef1f8;
+    --ink: #171d2b;
+    --muted: #5c6678;
+    --faint: #8a94a6;
+    --line: #dfe4ee;
+    --line-strong: #cbd2e0;
+    --accent: #4f66e8;
+    --accent-soft: #e6eafc;
+    --up: #0e9784;
+    --up-soft: #dbf1ec;
+    --down: #d94e6c;
+    --down-soft: #fbe4e9;
+    --shadow: 0 1px 2px rgba(20,28,48,.05), 0 8px 24px rgba(20,28,48,.06);
+
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #0d121d;
+      --surface: #151c2a;
+      --surface-2: #1b2333;
+      --ink: #eef1f8;
+      --muted: #9aa4b8;
+      --faint: #6b7688;
+      --line: #263047;
+      --line-strong: #33405c;
+      --accent: #7d90f5;
+      --accent-soft: #1e2740;
+      --up: #35c9b2;
+      --up-soft: #12312d;
+      --down: #f0768f;
+      --down-soft: #34181f;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  :root[data-theme="light"] {
+    --ground: #f4f6fb; --surface: #ffffff; --surface-2: #eef1f8;
+    --ink: #171d2b; --muted: #5c6678; --faint: #8a94a6;
+    --line: #dfe4ee; --line-strong: #cbd2e0;
+    --accent: #4f66e8; --accent-soft: #e6eafc;
+    --up: #0e9784; --up-soft: #dbf1ec; --down: #d94e6c; --down-soft: #fbe4e9;
+    --shadow: 0 1px 2px rgba(20,28,48,.05), 0 8px 24px rgba(20,28,48,.06);
+  }
+  :root[data-theme="dark"] {
+    --ground: #0d121d; --surface: #151c2a; --surface-2: #1b2333;
+    --ink: #eef1f8; --muted: #9aa4b8; --faint: #6b7688;
+    --line: #263047; --line-strong: #33405c;
+    --accent: #7d90f5; --accent-soft: #1e2740;
+    --up: #35c9b2; --up-soft: #12312d; --down: #f0768f; --down-soft: #34181f;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    color: var(--ink);
+    background: var(--ground);
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.5;
+  }
+
+  /* ---------- Header ---------- */
+  header.masthead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 22px 34px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .brand { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  .brand h1 {
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: clamp(22px, 2.4vw, 30px);
+    letter-spacing: -0.01em;
+    margin: 0;
+    text-wrap: balance;
+  }
+  .brand .tagline {
+    font-size: 14px;
+    color: var(--muted);
+    font-style: italic;
+    font-family: var(--serif);
+    border-left: 1px solid var(--line-strong);
+    padding-left: 16px;
+  }
+  .theme-toggle {
+    flex: none;
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: var(--sans);
+  }
+  .theme-toggle:hover { color: var(--ink); border-color: var(--line-strong); }
+  .theme-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ---------- Shell ---------- */
+  .shell {
+    display: grid;
+    grid-template-columns: 312px 1fr;
+    min-height: calc(100vh - 71px);
+  }
+
+  /* ---------- Sidebar ---------- */
+  aside.inputs {
+    border-right: 1px solid var(--line);
+    background: var(--surface);
+    padding: 26px 24px 40px;
+  }
+  .inputs h2 {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.13em;
+    color: var(--faint);
+    font-weight: 600;
+    margin: 0 0 20px;
+  }
+  .field { margin-bottom: 20px; }
+  .field > label {
+    display: flex; align-items: baseline; justify-content: space-between;
+    font-size: 13px; font-weight: 500; color: var(--ink);
+    margin-bottom: 7px;
+  }
+  .field .sym {
+    font-family: var(--mono); font-size: 12px; color: var(--muted);
+  }
+  .control {
+    display: flex; align-items: center;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .control:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .control input {
+    flex: 1; width: 100%;
+    background: none; border: none; outline: none;
+    padding: 10px 12px;
+    font-family: var(--mono); font-size: 14px;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .control .unit {
+    padding: 0 12px; font-size: 12px; color: var(--faint);
+    border-left: 1px solid var(--line); align-self: stretch;
+    display: flex; align-items: center;
+  }
+
+  /* segmented control for option type */
+  .segmented {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+    background: var(--surface-2); border: 1px solid var(--line);
+    border-radius: 9px; padding: 4px;
+  }
+  .segmented input { position: absolute; opacity: 0; pointer-events: none; }
+  .segmented label {
+    text-align: center; padding: 8px 0; border-radius: 6px;
+    font-size: 13px; font-weight: 500; color: var(--muted);
+    cursor: pointer; transition: background .15s, color .15s;
+  }
+  .segmented input:checked + label {
+    background: var(--surface); color: var(--accent);
+    box-shadow: var(--shadow); font-weight: 600;
+  }
+  .segmented input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .steps-row { display: flex; align-items: center; gap: 12px; }
+  .steps-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+  .steps-val {
+    font-family: var(--mono); font-size: 14px; min-width: 28px; text-align: right;
+    font-variant-numeric: tabular-nums; color: var(--ink);
+  }
+
+  /* ---------- Main ---------- */
+  main.canvas-area { padding: 28px 34px 48px; overflow-x: auto; }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-bottom: 26px; }
+  .tile {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 12px; padding: 16px 18px; box-shadow: var(--shadow);
+  }
+  .tile .k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--faint); font-weight: 600; }
+  .tile .v { font-family: var(--mono); font-size: 26px; font-weight: 600; margin-top: 6px; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .tile .sub { font-size: 12px; color: var(--muted); margin-top: 3px; font-family: var(--mono); }
+  .tile.price .v { color: var(--accent); }
+
+  .panel {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 14px; box-shadow: var(--shadow); overflow: hidden;
+  }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px; border-bottom: 1px solid var(--line);
+  }
+  .panel-head h3 { margin: 0; font-family: var(--serif); font-size: 17px; font-weight: 600; }
+  .legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .dot.up { background: var(--up); }
+  .dot.down { background: var(--down); }
+  #lattice { display: block; width: 100%; height: auto; }
+</style>
+
+<header class="masthead">
+  <div class="brand">
+    <h1>Binomial Tree Pricer</h1>
+    <span class="tagline">A visual guide to risk-neutral valuation</span>
+  </div>
+  <button class="theme-toggle" id="themeBtn" aria-label="Toggle color theme">
+    <span id="themeIcon">◐</span><span id="themeLabel">Theme</span>
+  </button>
+</header>
+
+<div class="shell">
+  <aside class="inputs">
+    <h2>Parameters</h2>
+
+    <div class="field">
+      <label for="S0">Spot price <span class="sym">S₀</span></label>
+      <div class="control"><input id="S0" type="number" step="1" value="100"><span class="unit">$</span></div>
+    </div>
+
+    <div class="field">
+      <label for="K">Strike <span class="sym">K</span></label>
+      <div class="control"><input id="K" type="number" step="1" value="105"><span class="unit">$</span></div>
+    </div>
+
+    <div class="field">
+      <label for="r">Risk-free rate <span class="sym">r</span></label>
+      <div class="control"><input id="r" type="number" step="0.005" value="0.05"><span class="unit">/yr</span></div>
+    </div>
+
+    <div class="field">
+      <label for="sigma">Volatility <span class="sym">σ</span></label>
+      <div class="control"><input id="sigma" type="number" step="0.01" value="0.20"><span class="unit">/yr</span></div>
+    </div>
+
+    <div class="field">
+      <label for="T">Maturity <span class="sym">T</span></label>
+      <div class="control"><input id="T" type="number" step="0.25" value="1"><span class="unit">yrs</span></div>
+    </div>
+
+    <div class="field">
+      <label for="steps">Lattice steps <span class="sym">N</span></label>
+      <div class="steps-row">
+        <input id="steps" type="range" min="1" max="12" step="1" value="5">
+        <span class="steps-val" id="stepsVal">5</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Option type</label>
+      <div class="segmented">
+        <input type="radio" name="opt" id="optCall" value="call" checked>
+        <label for="optCall">Call</label>
+        <input type="radio" name="opt" id="optPut" value="put">
+        <label for="optPut">Put</label>
+      </div>
+    </div>
+  </aside>
+
+  <main class="canvas-area">
+    <div class="tiles">
+      <div class="tile price">
+        <div class="k">Option value</div>
+        <div class="v" id="tPrice">—</div>
+        <div class="sub" id="tPriceSub">present value</div>
+      </div>
+      <div class="tile">
+        <div class="k">Up factor u</div>
+        <div class="v" id="tU">—</div>
+        <div class="sub">per step</div>
+      </div>
+      <div class="tile">
+        <div class="k">Down factor d</div>
+        <div class="v" id="tD">—</div>
+        <div class="sub">per step</div>
+      </div>
+      <div class="tile">
+        <div class="k">Risk-neutral p</div>
+        <div class="v" id="tP">—</div>
+        <div class="sub">up-move prob.</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h3>Price lattice</h3>
+        <div class="legend">
+          <span><i class="dot up"></i> up move &nbsp;(&times;u)</span>
+          <span><i class="dot down"></i> down move &nbsp;(&times;d)</span>
+        </div>
+      </div>
+      <canvas id="lattice"></canvas>
+    </div>
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ----- theme toggle -----
+  var root = document.documentElement;
+  var btn = document.getElementById("themeBtn");
+  var label = document.getElementById("themeLabel");
+  function currentDark() {
+    var attr = root.getAttribute("data-theme");
+    if (attr) return attr === "dark";
+    return window.matchMedia("(prefers-color-scheme: dark)").matches;
+  }
+  btn.addEventListener("click", function () {
+    var dark = currentDark();
+    root.setAttribute("data-theme", dark ? "light" : "dark");
+    label.textContent = dark ? "Light" : "Dark";
+    draw();
+  });
+
+  // ----- inputs -----
+  var ids = ["S0", "K", "r", "sigma", "T", "steps"];
+  var el = {};
+  ids.forEach(function (k) { el[k] = document.getElementById(k); });
+  var stepsVal = document.getElementById("stepsVal");
+  var canvas = document.getElementById("lattice");
+  var ctx = canvas.getContext("2d");
+
+  function num(id, fallback) {
+    var v = parseFloat(el[id].value);
+    return isFinite(v) ? v : fallback;
+  }
+  function optionType() {
+    return document.getElementById("optCall").checked ? "call" : "put";
+  }
+  function css(v) { return getComputedStyle(root).getPropertyValue(v).trim(); }
+
+  // ----- CRR binomial model -----
+  function model() {
+    var S0 = num("S0", 100), K = num("K", 105), r = num("r", 0.05);
+    var sig = num("sigma", 0.2), T = Math.max(num("T", 1), 1e-6);
+    var N = Math.round(num("steps", 5));
+    var dt = T / N;
+    var u = Math.exp(sig * Math.sqrt(dt));
+    var d = 1 / u;
+    var disc = Math.exp(-r * dt);
+    var p = (Math.exp(r * dt) - d) / (u - d);
+    var isCall = optionType() === "call";
+
+    // underlying prices: price[i][j] = S0 * u^(i-j) * d^j
+    var price = [], i, j;
+    for (i = 0; i <= N; i++) {
+      price[i] = [];
+      for (j = 0; j <= i; j++) price[i][j] = S0 * Math.pow(u, i - j) * Math.pow(d, j);
+    }
+    // option values, backward induction (European)
+    var val = [];
+    for (i = 0; i <= N; i++) val[i] = [];
+    for (j = 0; j <= N; j++) {
+      var ST = price[N][j];
+      val[N][j] = Math.max(0, isCall ? ST - K : K - ST);
+    }
+    for (i = N - 1; i >= 0; i--)
+      for (j = 0; j <= i; j++)
+        val[i][j] = disc * (p * val[i + 1][j] + (1 - p) * val[i + 1][j + 1]);
+
+    return { S0: S0, N: N, u: u, d: d, p: p, price: price, val: val, price0: val[0][0], isCall: isCall };
+  }
+
+  function fmt(x, dp) { return x.toFixed(dp == null ? 2 : dp); }
+
+  // ----- draw lattice -----
+  function draw() {
+    var m = model();
+    document.getElementById("tPrice").textContent = "$" + fmt(m.price0);
+    document.getElementById("tPriceSub").textContent = m.isCall ? "European call" : "European put";
+    document.getElementById("tU").textContent = fmt(m.u, 4);
+    document.getElementById("tD").textContent = fmt(m.d, 4);
+    document.getElementById("tP").textContent = fmt(m.p, 4);
+
+    var N = m.N;
+    var dpr = window.devicePixelRatio || 1;
+    var cssW = canvas.parentElement.clientWidth;
+    var padX = 70, padY = 46;
+    var rowH = 62;
+    var cssH = padY * 2 + N * rowH;
+    canvas.style.height = cssH + "px";
+    canvas.width = cssW * dpr; canvas.height = cssH * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+
+    var upC = css("--up"), downC = css("--down"), line = css("--line-strong");
+    var ink = css("--ink"), muted = css("--muted"), surface = css("--surface");
+    var accent = css("--accent");
+
+    var plotW = cssW - padX * 2;
+    function X(i) { return padX + (N === 0 ? plotW / 2 : (i / N) * plotW); }
+    function Y(i, j) { return padY + i * rowH / 2 + (j - i / 2) * rowH + (N * rowH) / 2 - (N * rowH) / 2; }
+    // vertical position: center the column, spread nodes by rowH
+    function Yc(i, j) {
+      var mid = padY + (N * rowH) / 2;
+      return mid + (j - i / 2) * rowH;
+    }
+
+    // edges
+    ctx.lineWidth = 1.4;
+    for (var i = 0; i < N; i++) {
+      for (var j = 0; j <= i; j++) {
+        var x0 = X(i), y0 = Yc(i, j);
+        // up child (same j), down child (j+1)
+        ctx.strokeStyle = upC; ctx.globalAlpha = 0.55;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(X(i + 1), Yc(i + 1, j)); ctx.stroke();
+        ctx.strokeStyle = downC;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(X(i + 1), Yc(i + 1, j + 1)); ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // nodes
+    var showLabels = N <= 8;
+    for (var i2 = 0; i2 <= N; i2++) {
+      for (var j2 = 0; j2 <= i2; j2++) {
+        var x = X(i2), y = Yc(i2, j2);
+        var S = m.price[i2][j2];
+        var rad = N <= 6 ? 6 : 4.5;
+        ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2);
+        ctx.fillStyle = i2 === 0 ? accent : surface;
+        ctx.fill();
+        ctx.lineWidth = 1.6; ctx.strokeStyle = i2 === 0 ? accent : line; ctx.stroke();
+
+        if (showLabels) {
+          ctx.font = "600 11px " + "ui-monospace, Menlo, monospace";
+          ctx.fillStyle = ink; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+          ctx.fillText("$" + S.toFixed(1), x, y - 9);
+          ctx.font = "500 10px ui-monospace, Menlo, monospace";
+          ctx.fillStyle = muted; ctx.textBaseline = "top";
+          ctx.fillText(m.val[i2][j2].toFixed(2), x, y + 9);
+        }
+      }
+    }
+
+    // step axis labels
+    ctx.font = "600 10px " + css("--sans") ;
+    ctx.fillStyle = muted; ctx.textAlign = "center"; ctx.textBaseline = "top";
+    for (var s = 0; s <= N; s++) {
+      ctx.fillText("t" + s, X(s), padY + N * rowH + 14);
+    }
+  }
+
+  // ----- wire up -----
+  ids.forEach(function (k) { el[k].addEventListener("input", function () {
+    if (k === "steps") stepsVal.textContent = el.steps.value;
+    draw();
+  }); });
+  document.getElementById("optCall").addEventListener("change", draw);
+  document.getElementById("optPut").addEventListener("change", draw);
+  window.addEventListener("resize", draw);
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+
+  draw();
+})();
+</script>
